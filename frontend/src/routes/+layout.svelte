@@ -1,5 +1,6 @@
     <script>
         import "../app.css";
+        import "./layout.css";
 
         import Header from "$lib/components/Header.svelte";
 
