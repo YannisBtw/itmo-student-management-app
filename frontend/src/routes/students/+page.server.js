@@ -43,7 +43,9 @@ function readBoolean(params, name) {
 }
 
 
-export async function load({url, locals}) {
+export async function load({url, locals, depends}) {
+    depends("app:students");
+
     const params = url.searchParams;
 
     const query = {

@@ -1,4 +1,6 @@
     <script>
+        import "./Pagination.css";
+
         let {
             page,
             pageSize,
@@ -13,7 +15,7 @@
 <div class="pagination">
     <button
             type="button"
-            onclick={ onprev }
+        onclick={ onprev }
             disabled={ page === 0 }
     >
         ← Назад
@@ -25,7 +27,7 @@
 
     <button
             type="button"
-            onclick={ onnext }
+        onclick={ onnext }
             disabled={ !hasNext }
     >
         Вперёд →
@@ -36,7 +38,7 @@
 
         <select
                 value={ pageSize }
-                onchange={ (event) =>
+            onchange={ (event) =>
                 onpagesizechange(
                     Number(event.currentTarget.value)
                 ) }
@@ -48,33 +50,3 @@
         </select>
     </label>
 </div>
-
-
-<style>
-    .pagination {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        margin-top: 1.5rem;
-        flex-wrap: wrap;
-    }
-
-    button,
-    select {
-        padding: 0.5rem 0.75rem;
-        font: inherit;
-    }
-
-    button {
-        cursor: pointer;
-    }
-
-    button:disabled {
-        cursor: not-allowed;
-        opacity: 0.5;
-    }
-
-    label {
-        margin-left: auto;
-    }
-</style>

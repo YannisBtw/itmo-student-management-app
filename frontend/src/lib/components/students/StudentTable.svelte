@@ -1,5 +1,6 @@
     <script>
         import StudentRow from "./StudentRow.svelte";
+        import "./StudentTable.css";
 
         let {students = []} = $props();
     </script>
@@ -31,23 +32,3 @@
         </table>
     </div>
 {/if}
-
-
-<style>
-    .table-wrapper {
-        width: 100%;
-        overflow-x: auto;
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    th {
-        padding: 0.75rem;
-        border: 1px solid #cccccc;
-        background-color: #f2f2f2;
-        text-align: left;
-    }
-</style>

@@ -1,5 +1,7 @@
     <script>
         import {enhance} from "$app/forms";
+        import "./student-details.css";
+
 
         let {data, form} = $props();
 
@@ -24,7 +26,7 @@
     </script>
 
 
-<section class="card">
+<section class="card student-details">
 
     <div class="toolbar">
         <h1>{student.fullName}</h1>
@@ -104,39 +106,3 @@
     </a>
 
 </section>
-
-
-<style>
-    .toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-    }
-
-    dt {
-        font-weight: 600;
-        margin-top: 1rem;
-    }
-
-    dd {
-        margin-left: 0;
-        margin-top: 0.25rem;
-        overflow-wrap: anywhere;
-    }
-
-    dl {
-        margin-bottom: 1.5rem;
-    }
-
-    button.button {
-        font: inherit;
-    }
-</style>

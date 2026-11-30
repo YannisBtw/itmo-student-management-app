@@ -1,4 +1,6 @@
     <script>
+        import "./StudentForm.css";
+
         import {enhance} from "$app/forms";
 
         let {
@@ -22,7 +24,7 @@
 
 <form
         method="POST"
-        class="form"
+        class="form student-form"
 use:enhance={ () => { submitting = true;
 
         return async ({ update }) => { try { await update({ reset: false }); } finally { submitting = false; } }; } }
@@ -201,43 +203,3 @@ use:enhance={ () => { submitting = true;
 
     </div>
 </form>
-
-
-<style>
-    .form {
-        display: grid;
-        gap: 1rem;
-    }
-
-    label {
-        display: grid;
-        gap: 0.35rem;
-    }
-
-    input,
-    select,
-    textarea {
-        padding: 0.65rem;
-        font: inherit;
-    }
-
-    .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
-    .field-error {
-        color: #c62828;
-        font-size: 0.85rem;
-    }
-
-    button.button {
-        font: inherit;
-    }
-
-    button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-</style>

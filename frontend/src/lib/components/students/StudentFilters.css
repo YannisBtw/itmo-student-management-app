@@ -1,0 +1,39 @@
+.filter-form {
+    margin-bottom: 1.5rem;
+    padding: 1rem;
+    border: 1px solid #cccccc;
+    border-radius: 0.5rem;
+}
+
+.filter-form .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+}
+
+.filter-form label {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.filter-form input,
+.filter-form select {
+    padding: 0.5rem;
+    font: inherit;
+}
+
+.filter-form .actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.filter-form button {
+    padding: 0.5rem 0.8rem;
+    cursor: pointer;
+}
+
+.filter-form .field-error {
+    color: #c62828;
+    font-size: 0.8rem;
+}

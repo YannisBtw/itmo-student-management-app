@@ -1,0 +1,17 @@
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.table-wrapper table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table-wrapper th {
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    background-color: var(--accent-bg);
+    color: var(--text-h);
+    text-align: left;
+}

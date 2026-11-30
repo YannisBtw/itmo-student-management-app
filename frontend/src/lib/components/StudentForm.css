@@ -1,0 +1,36 @@
+.form.student-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.student-form label {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.student-form input,
+.student-form select,
+.student-form textarea {
+    padding: 0.65rem;
+    font: inherit;
+}
+
+.student-form .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.student-form .field-error {
+    color: #c62828;
+    font-size: 0.85rem;
+}
+
+.student-form button.button {
+    font: inherit;
+}
+
+.student-form button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

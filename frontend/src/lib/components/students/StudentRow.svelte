@@ -1,4 +1,6 @@
     <script>
+        import "./StudentRow.css";
+
         let {student} = $props();
 
 
@@ -14,7 +16,7 @@
     </script>
 
 
-<tr>
+<tr class="student-row">
     <td>{student.fullName}</td>
     <td>{student.isuId}</td>
     <td>{student.group}</td>
@@ -29,18 +31,3 @@
         </a>
     </td>
 </tr>
-
-
-<style>
-    td {
-        padding: 0.75rem;
-        border: 1px solid #cccccc;
-        text-align: left;
-    }
-
-    a {
-        display: inline-block;
-        padding: 0.45rem 0.75rem;
-        cursor: pointer;
-    }
-</style>

@@ -1,0 +1,26 @@
+.pagination {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.pagination button,
+.pagination select {
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+}
+
+.pagination button {
+    cursor: pointer;
+}
+
+.pagination button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.pagination label {
+    margin-left: auto;
+}

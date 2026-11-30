@@ -15,6 +15,10 @@
         import StudentFilters from "$lib/components/students/StudentFilters.svelte";
         import Pagination from "$lib/components/students/Pagination.svelte";
 
+        import {createStudentLiveUpdates} from "$lib/rx/studentLiveUpdates.js";
+
+        import "./students.css";
+
 
         let {data} = $props();
 
@@ -110,7 +114,7 @@
 
 
         onMount(() => {
-            const subscription = filters$.pipe(
+            const searchSubscription = filters$.pipe(
                     debounceTime(300),
 
                     distinctUntilChanged((previous, current) =>
@@ -119,6 +123,7 @@
                     ),
 
                     filter(areFiltersValid)
+
             ).subscribe((nextFilters) => {
 
                 navigateToQuery({
@@ -129,15 +134,22 @@
 
             });
 
+
+            const liveSubscription =
+                    createStudentLiveUpdates(2000).subscribe();
+
+
             return () => {
-                subscription.unsubscribe();
+                searchSubscription.unsubscribe();
+                liveSubscription.unsubscribe();
+
                 filters$.complete();
             };
         });
     </script>
 
 
-<section>
+<section class="students-page">
     <div class="toolbar">
         <h1>Студенты</h1>
 
@@ -146,25 +158,24 @@
             Добавить студента
         </a>
       {/if}
-    </div>{ query }
-        onfilterschange={ handleFiltersChange }
-    />{ students } />{ currentPage }
-{ pageSize }
-{ hasNext }
-        onprev={ handlePrev }
-        onnext={ handleNext }
-        onpagesizechange={ handlePageSizeChange }
+    </div>
+
+
+    <StudentFilters
+        {query}
+        onfilterschange={handleFiltersChange}
+    />
+
+
+    <StudentTable {students} />
+
+
+    <Pagination
+        page={currentPage}
+{pageSize}
+{hasNext}
+        onprev={handlePrev}
+        onnext={handleNext}
+        onpagesizechange={handlePageSizeChange}
     />
 </section>
-
-
-<style>
-    .toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
-    }
-</style>
