@@ -3,6 +3,7 @@ import {javaRequest} from '../api.js';
 import {sendError, sendJson} from '../http.js';
 import {importCsv} from './import.js';
 import {exportCsv} from './export.js';
+import {PassThrough} from "node:stream";
 
 export async function handleCsv(request, response, url) {
     const path = url.pathname;
@@ -23,7 +24,40 @@ export async function handleCsv(request, response, url) {
                 sendError(response, 415, 'Ожидается Content-Type: text/csv; charset=utf-8');
                 return true;
             }
-            const report = await importCsv({source: request, token, javaRequest});
+            const input = new PassThrough();
+
+            const onRequestError = error => {
+                input.destroy(error);
+            };
+
+            request.on("error", onRequestError);
+            request.pipe(input);
+
+            let report;
+
+            try {
+                report = await importCsv({
+                    source: input,
+                    token,
+                    javaRequest
+                });
+
+            } finally {
+                request.unpipe(input);
+
+                request.off(
+                    "error",
+                    onRequestError
+                );
+
+                if (
+                    !request.destroyed &&
+                    !request.readableEnded
+                ) {
+                    request.resume();
+                }
+            }
+
             const status = report.httpStatus || (report.status === 'interrupted' ? 503 : 200);
             delete report.httpStatus;
             sendJson(response, status, report);

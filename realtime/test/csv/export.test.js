@@ -25,10 +25,16 @@ function responseCapture() {
 
 test('exports all pages only after revision is stable and cleans temporary files', async () => {
     const root = await mkdtemp(join(tmpdir(), 'csv-export-test-'));
+
     let revisionCalls = 0;
+
     const javaRequest = async ({method, path, body}) => {
-        if (path === '/students/revision') return {revision: ++revisionCalls === 1 ? 10 : 10};
+        if (path === '/students/revision') {
+            return {revision: ++revisionCalls === 1 ? 10 : 10};
+        }
+
         assert.equal(method, 'QUERY');
+
         return body.page === 0 ? [{
             fullName: 'Иван, Иван',
             isuId: 123456,
@@ -40,13 +46,26 @@ test('exports all pages only after revision is stable and cleans temporary files
             notes: 'a"b'
         }] : [];
     };
+
     const response = responseCapture();
+
     try {
-        await exportCsv({response, token: 't', javaRequest, tempRoot: root});
+        await exportCsv({
+            response,
+            token: 't',
+            javaRequest,
+            tempRoot: root
+        });
+
         assert.equal(response.statusCode, 200);
+
+        assert.equal(response.body().charCodeAt(0), 0xFEFF);
+
         assert.match(response.body(), /"Иван, Иван"/);
         assert.match(response.body(), /"a""b"/);
+
         assert.deepEqual(await readdir(root), []);
+
     } finally {
         await rm(root, {recursive: true, force: true});
     }

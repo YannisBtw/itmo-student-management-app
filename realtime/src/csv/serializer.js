@@ -1,6 +1,9 @@
 import {Transform} from 'node:stream';
 import {CSV_HEADERS} from './constants.js';
 
+
+const UTF8_BOM = "\uFEFF";
+
 export function escapeCsv(value) {
     const text = value === null || value === undefined ? '' : String(value);
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -21,8 +24,9 @@ export class CsvSerializer extends Transform {
     _transform(student, _encoding, callback) {
         try {
             let output = '';
-            if (this.first && this.includeHeader) output += `${CSV_HEADERS.join(',')}\r\n`;
-            this.first = false;
+            if (this.first && this.includeHeader) {
+                output += UTF8_BOM + `${CSV_HEADERS.join(',')}\r\n`;
+            }
             output += `${studentToCsvRow(student).map(escapeCsv).join(',')}\r\n`;
             callback(null, output);
         } catch (error) {
@@ -31,7 +35,12 @@ export class CsvSerializer extends Transform {
     }
 
     _flush(callback) {
-        if (this.first && this.includeHeader) this.push(`${CSV_HEADERS.join(',')}\r\n`);
+        if (this.first && this.includeHeader) {
+            this.push(
+                UTF8_BOM + `${CSV_HEADERS.join(',')}\r\n`
+            );
+        }
+
         callback();
     }
 }

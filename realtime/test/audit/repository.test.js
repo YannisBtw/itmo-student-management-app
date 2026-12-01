@@ -64,3 +64,52 @@ test('ignores an incomplete trailing JSONL append until its newline is written',
         await rm(dir, {recursive: true, force: true});
     }
 });
+
+test('recovers incomplete trailing record before append', async () => {
+
+    const dir = await mkdtemp(
+        join(tmpdir(), 'audit-recovery-test-')
+    );
+
+    const path = join(dir, 'audit.jsonl');
+
+    try {
+        const {appendFile} =
+            await import('node:fs/promises');
+
+        const repo = createAuditRepository(path);
+
+        await repo.append(event('a'));
+
+        await appendFile(
+            path,
+            '{"eventId":"b","type":',
+            'utf8'
+        );
+
+        const restored = createAuditRepository(path);
+
+        await restored.append(event('b'));
+
+        const page = await restored.list();
+
+        assert.equal(page.total, 2);
+
+        const content = await readFile(path, 'utf8');
+
+        const records = content.trim()
+            .split('\n')
+            .map(line => JSON.parse(line));
+
+        assert.deepEqual(
+            records.map(record => record.eventId),
+            ['a', 'b']
+        );
+
+    } finally {
+        await rm(dir, {
+            recursive: true,
+            force: true
+        });
+    }
+});

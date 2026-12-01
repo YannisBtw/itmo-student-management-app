@@ -67,10 +67,78 @@ export function createAuditRepository(filePath) {
         await readIntoMemory();
     }
 
+    async function recoverIncompleteTail() {
+
+        const handle = await open(filePath, "r+");
+
+        try {
+            const {size} = await handle.stat();
+
+            if (size === 0) return;
+
+            const lastByte = Buffer.alloc(1);
+
+            await handle.read(
+                lastByte, 0, 1, size - 1
+            );
+
+            if (lastByte[0] === 0x0A) return;
+
+            const block = Buffer.alloc(4096);
+            let position = size;
+
+            while (position > 0) {
+
+                const start = Math.max(
+                    0,
+                    position - block.length
+                );
+
+                const length = position - start;
+
+                const {bytesRead} = await handle.read(
+                    block,
+                    0,
+                    length,
+                    start
+                );
+
+                const newline = block
+                    .subarray(0, bytesRead)
+                    .lastIndexOf(0x0A);
+
+                if (newline !== -1) {
+
+                    await handle.truncate(
+                        start + newline + 1
+                    );
+
+                    await handle.sync();
+
+                    return;
+                }
+
+                position = start;
+            }
+
+            await handle.truncate(0);
+            await handle.sync();
+
+        } finally {
+            await handle.close();
+        }
+    }
+
     async function append(event) {
         await ensureReady();
         const operation = queue.then(async () => {
-            if (eventIds.has(event.eventId)) return {duplicate: true};
+
+            await recoverIncompleteTail();
+
+            if (eventIds.has(event.eventId)) {
+                return {duplicate: true};
+            }
+
             const handle = await open(filePath, 'a', 0o600);
             try {
                 await handle.writeFile(`${JSON.stringify(event)}\n`, 'utf8');
@@ -88,7 +156,11 @@ export function createAuditRepository(filePath) {
     }
 
     async function list({page = 0, size = 20, type, actor} = {}) {
-        await refresh(); // The outbox consumer writes from its own process/container.
+        const operation = queue.then(() => refresh());
+
+        queue = operation.catch(() => {});
+
+        await operation;
         const filtered = events.map((event, index) => ({event, index}))
             .filter(({event}) => (!type || event.type === type) && (!actor || String(event.actor).toLowerCase().includes(actor.toLowerCase())));
         filtered.sort((a, b) => Date.parse(b.event.occurredAt) - Date.parse(a.event.occurredAt) || b.index - a.index);

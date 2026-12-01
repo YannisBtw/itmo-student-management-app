@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.persistence.PersistenceException;
 import ru.itmo.weblab3.exception.ConflictException;
 import ru.itmo.weblab3.dto.StudentCreateDto;
 import ru.itmo.weblab3.dto.StudentResponseDto;
@@ -18,6 +19,7 @@ import ru.itmo.weblab3.repository.StudentRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.sql.SQLException;
 
 @ApplicationScoped
 public class StudentService {
@@ -171,7 +173,14 @@ public class StudentService {
                 dto.getNotes() == null ? "" : dto.getNotes()
         );
 
-        Student savedStudent = studentRepository.save(student);
+        Student savedStudent;
+
+        try {
+            savedStudent = studentRepository.save(student);
+        } catch (PersistenceException exception) {
+            throw translateWriteError(exception);
+        }
+
         StudentResponseDto result = toResponseDto(savedStudent);
         outboxService.studentEvent("STUDENT_CREATED", result.getId(), actor, null, result);
         return result;
@@ -235,7 +244,12 @@ public class StudentService {
                 dto.getNotes() == null ? "" : dto.getNotes()
         );
 
-        entityManager.flush();
+        try {
+            entityManager.flush();
+        } catch (PersistenceException exception) {
+            throw translateWriteError(exception);
+        }
+
         StudentResponseDto result = toResponseDto(student);
         outboxService.studentEvent("STUDENT_UPDATED", id, actor, oldData, result);
         return result;
@@ -285,7 +299,12 @@ public class StudentService {
             student.setNotes(dto.getNotes());
         }
 
-        entityManager.flush();
+        try {
+            entityManager.flush();
+        } catch (PersistenceException exception) {
+            throw translateWriteError(exception);
+        }
+
         StudentResponseDto result = toResponseDto(student);
         outboxService.studentEvent("STUDENT_UPDATED", id, actor, oldData, result);
         return result;
@@ -301,6 +320,34 @@ public class StudentService {
         StudentResponseDto oldData = toResponseDto(student);
         studentRepository.delete(student);
         outboxService.studentEvent("STUDENT_DELETED", id, actor, oldData, null);
+    }
+
+    private RuntimeException translateWriteError(
+            PersistenceException exception
+    ) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+
+            if (cause instanceof SQLException sqlException) {
+
+                for (
+                        SQLException current = sqlException;
+                        current != null;
+                        current = current.getNextException()
+                ) {
+                    if ("23505".equals(current.getSQLState())) {
+                        return new ConflictException(
+                                "Студент с таким ISU ID уже существует"
+                        );
+                    }
+                }
+            }
+
+            cause = cause.getCause();
+        }
+
+        return exception;
     }
 
 }

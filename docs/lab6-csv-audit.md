@@ -1,84 +1,107 @@
-# ЛР6 — CSV import/export и журнал аудита
+# ЛР6 — CSV, аудит и уведомления
 
-## Реализовано
+## CSV
 
-### CSV
+Node.js реализует потоковую обработку CSV
+с использованием Readable, Writable, Transform
+и pipeline.
 
-- `realtime/src/csv/routes.js` — HTTP endpoints и проверка методов/Content-Type.
-- `realtime/src/csv/import.js` — потоковый импорт, последовательные POST в Java, отчёт и остановка при критических ошибках.
-- `realtime/src/csv/export.js` — постраничный `QUERY /students`, временный файл, сравнение ревизий до/после и отправка файла только после успешной проверки.
-- `realtime/src/csv/parser.js` — потоковый CSV parser: UTF-8 BOM, LF/CRLF, кавычки, экранированные кавычки, запятые и переносы строк внутри полей.
-- `realtime/src/csv/serializer.js` — CSV serializer с корректным quoting.
-- `realtime/src/csv/validation.js` — проверка заголовков и всех полей по контракту задания.
-- `realtime/src/csv/constants.js` — заголовки и лимиты.
+### Импорт
 
-Endpoints:
+POST /api/realtime/csv/import
 
-| Метод | Путь | Роли |
-|---|---|---|
-| POST | `/api/realtime/csv/import` | ADMIN |
-| GET | `/api/realtime/csv/export` | USER, ADMIN |
+Доступ: ADMIN.
 
-Импорт принимает `text/csv; charset=utf-8`, до 10 MiB. Он не обновляет существующие записи. Дубликаты в текущем файле и ответы Java `409` попадают в `skipped`. Ошибки валидации отдельных строк не останавливают импорт. `401/403`, недоступность Java, timeout, превышение размера и синтаксическая ошибка CSV останавливают обработку. Для timeout результат строки помечается `unknown`; автоматический повтор POST не выполняется.
+Формат: UTF-8, разделитель — запятая,
+максимальный размер — 10 МБ.
 
-Отчёт содержит `status`, `processed`, `created`, `skipped`, `failed`, `unknown`, `errors`; подробные ошибки ограничены первыми 100. Для завершённого импорта выполняется инвариант `processed = created + skipped + failed + unknown`.
+Импорт выполняется последовательно через Java API.
 
-Экспорт читает студентов страницами по 100 через специальный HTTP-метод `QUERY`. Перед и после выгрузки запрашивается `GET /students/revision`. Если ревизия изменилась, возвращается `409`, временный файл удаляется, а CSV не отправляется клиенту.
+Дубликаты ИСУ пропускаются. Некорректные записи
+отражаются в отчёте. При неизвестном результате
+операции автоматический повтор POST не выполняется.
 
-### Ревизия Java API
+### Экспорт
 
-Добавлен `GET /students/revision` в `StudentResource`. Он возвращает число строк в `outbox_events`. Каждое успешное изменение студента в `StudentService` уже записывает ровно одно outbox-событие в той же JTA-транзакции; поэтому счётчик монотонно меняется вместе с изменениями данных. Это не требует отдельной таблицы или новой миграции.
+GET /api/realtime/csv/export
 
-### Журнал аудита
+Доступ: USER, ADMIN.
 
-- `realtime/src/audit/repository.js` — JSONL repository, последовательная очередь записи, `fsync`, восстановление индексов при старте и дедупликация по `eventId`.
-- `realtime/src/audit/service.js` — валидация и `appendAuditEvent(event)`.
-- `realtime/src/audit/routes.js` — фильтрация и пагинация API.
+Данные получаются постранично через QUERY /students.
+Ревизия проверяется до и после формирования файла.
+При изменении ревизии возвращается HTTP 409.
 
-Endpoint: `GET /api/realtime/audit?page=0&size=20&type=STUDENT_CREATED&actor=admin`, только ADMIN. Размер страницы — 1..100, сортировка — от новых к старым.
+Экспорт поддерживает UTF-8 BOM, CRLF и экранирование
+кавычек, запятых и многострочных полей.
 
-Файл задаётся `AUDIT_FILE`, в Compose это `/app/data/audit.jsonl`. Volume `audit_data` подключён к Node outbox consumer и к CSV/Audit HTTP-сервису. Запись выполняется до подтверждения обработки outbox-события. Повторный `eventId` не создаёт дубликат. Старый Lab 5 audit_log продолжает заполняться для обратной совместимости; API ЛР6 читает JSONL. HTTP-сервис перечитывает JSONL перед выдачей списка, поэтому видит события, дописанные outbox consumer в другом контейнере.
+## Журнал действий
 
-### HTTP и интеграция
+GET /api/realtime/audit
 
-- `realtime/src/server.js` — чистый Node.js HTTP server, без Express и без подключения к PostgreSQL.
-- `realtime/src/auth.js` — адаптер к существующему JWT middleware проекта; повторная реализация выдачи/подписания токенов не выполняется.
-- `realtime/src/api.js` — `javaRequest({ method, path, token, body })`, включая `QUERY`, тайм-аут Java-запросов и нормализацию ошибок.
-- `realtime/src/http.js` — единый JSON error response.
-- `realtime/Dockerfile` — отдельный контейнер CSV/Audit.
-- `frontend/nginx.conf` проксирует `/api/realtime/` в этот сервис; `frontend/vite.config.js` содержит proxy для локальной разработки.
-- Существующий outbox consumer вызывает `appendAuditEvent()` и сохраняет запись JSONL до отметки события обработанным.
+Доступ: ADMIN.
+
+Журнал хранится в /app/data/audit.jsonl
+в постоянном Docker Volume audit_data.
+
+Поддерживаются пагинация, фильтрация по типу
+события и имени автора.
+
+События дедуплицируются по eventId.
+Запись выполняется последовательно с fsync.
+
+## Transactional Outbox
+
+Java записывает изменения студента и событие
+в рамках одной транзакции PostgreSQL.
+
+Внутренние endpoints:
+
+- GET /internal/events
+- POST /internal/events/{id}/ack
+
+Доступ защищён заголовком X-Internal-Token.
+
+Node.js получает необработанные события,
+сохраняет их в журнале, инвалидирует кеш,
+рассылает уведомления и отправляет ACK.
+
+## WebRTC
+
+HTTP-сигналинг:
+
+POST /api/realtime/webrtc/offer
+
+Доступ: ADMIN.
+
+Для передачи SDP используется HTTP.
+Для передачи уведомлений используется RTCDataChannel.
+
+Типы событий:
+
+- STUDENT_CREATED
+- STUDENT_UPDATED
+- STUDENT_DELETED
+
+Frontend автоматически восстанавливает соединение
+и игнорирует повторные eventId.
+
+WebRTC не гарантирует доставку уведомлений
+отключённым клиентам. История сохраняется в журнале.
 
 ## Frontend
 
-В исходном ZIP frontend — **Svelte 5 + Vite + `svelte-spa-router`**, а не SvelteKit. Поэтому вместо несуществующих в этом репозитории `+page.server.js`/`hooks.server.js` добавлены совместимые SPA-страницы:
+Приложение использует SvelteKit и Svelte 5.
 
-- `/students/csv` — экспорт для USER/ADMIN, импорт и отчёт только для ADMIN.
-- `/audit` — журнал, фильтры, пагинация, ADMIN-only guard.
-- `frontend/src/services/realtimeHttp.js` — общий `realtimeRequest()`; компоненты не вызывают `fetch()` напрямую.
-- Стили вынесены в `csv.css` и `audit.css`.
+- /students/csv — импорт и экспорт CSV.
+- /audit — журнал с серверной загрузкой данных.
+- Notifications.svelte — всплывающие уведомления.
+- RxJS — реактивное обновление списка студентов.
 
-SSR и SvelteKit server load намеренно не добавлялись: миграция SPA на SvelteKit потребовала бы полной замены маршрутизации и механизма загрузки данных ЛР5, что не является безопасным изменением для этого архива.
+Авторизация проверяется на стороне Java,
+Node.js и middleware SvelteKit.
 
-## Запуск
+## Тестирование
 
-1. Создать `.env` из `.env.example`, установить сильный `JWT_SECRET` (тот же секрет у Java и Node).
-2. Запустить из корня проекта: `docker compose up --build`.
-3. Открыть `http://localhost:3000`.
-4. Страница CSV: `/students/csv`; журнал: `/audit`.
+В директории realtime:
 
-Для локального запуска CSV/Audit сервиса отдельно задать `JWT_SECRET`, `JAVA_API_URL`, `AUDIT_FILE` и выполнить `cd realtime && npm install && npm start`. Для frontend dev server добавить Node-сервис на `localhost:3002`.
-
-## Тесты
-
-Из каталога `realtime`:
-
-```bash
-node --test
-```
-
-Покрыты 20 тестами CSV parser/validation/import/export, конфликты ревизии, timeout/unknown, лимит размера, ошибки заголовков, JSONL concurrency/deduplication/restart и обновление файла между контейнерами.
-
-## Ограничения проверки в этой среде
-
-Модульные тесты выполняются встроенным `node:test` без внешних зависимостей. Полную сборку Docker и Java Maven здесь выполнить не удалось (Docker/Maven CLI недоступны). Сборка frontend также не подтверждена: `npm ci` не завершился из-за недоступности загрузки одного из пакетов из npm registry. Исходный frontend не является SvelteKit, поэтому соответствующие SvelteKit-only пункты ТЗ не реализованы без миграции.
+    npm test
