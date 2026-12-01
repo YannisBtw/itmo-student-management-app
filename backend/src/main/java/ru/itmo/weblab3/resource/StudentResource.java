@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -136,6 +137,12 @@ public class StudentResource {
     }
 
     @GET
+    @Path("/revision")
+    public Response getStudentsRevision() {
+        return Response.ok(Map.of("revision", studentService.getRevision())).build();
+    }
+
+    @GET
     @Path("/{id}")
     public Response getStudentById(
             @PathParam("id") Long id
@@ -148,7 +155,7 @@ public class StudentResource {
 
     @POST
     public Response createStudent(@Valid StudentCreateDto dto) {
-        StudentResponseDto createdStudent = studentService.create(dto);
+        StudentResponseDto createdStudent = studentService.create(dto, actor());
 
         LOG.info(
                 "Student created: id="
@@ -167,9 +174,10 @@ public class StudentResource {
     @Path("/{id}")
     public Response updateStudent(
             @PathParam("id") Long id,
-            @Valid StudentUpdateDto dto
+            @Valid StudentUpdateDto dto,
+            @HeaderParam("If-Match") Long expectedVersion
     ) {
-        StudentResponseDto updatedStudent = studentService.update(id, dto);
+        StudentResponseDto updatedStudent = studentService.update(id, dto, actor(), expectedVersion);
 
         LOG.info(
                 "Student updated (PUT): id="
@@ -184,7 +192,7 @@ public class StudentResource {
     @DELETE
     @Path("/{id}")
     public Response deleteStudent(@PathParam("id") Long id) {
-        studentService.delete(id);
+        studentService.delete(id, actor());
 
         LOG.info(
                 "Student deleted: id="
@@ -202,7 +210,7 @@ public class StudentResource {
             @PathParam("id") Long id,
             @Valid StudentPatchDto dto
     ) {
-        StudentResponseDto updatedStudent = studentService.patch(id, dto);
+        StudentResponseDto updatedStudent = studentService.patch(id, dto, actor());
 
         LOG.info(
                 "Student updated (PATCH): id="

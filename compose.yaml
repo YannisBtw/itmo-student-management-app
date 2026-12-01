@@ -42,6 +42,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
 
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,6 +60,8 @@ services:
       API_BASE_URL: http://backend:8080/web-lab-3/api
       REALTIME_API_URL: http://realtime:3001
       ORIGIN: http://localhost:3000
+
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
 
     depends_on:
       - backend
@@ -79,6 +83,9 @@ services:
       WEBRTC_PORT_BEGIN: 50000
       WEBRTC_PORT_END: 50019
       ALLOWED_ORIGIN: http://localhost:3000
+
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      FRONTEND_URL: http://frontend:3000
 
     volumes:
       - audit_data:/app/data

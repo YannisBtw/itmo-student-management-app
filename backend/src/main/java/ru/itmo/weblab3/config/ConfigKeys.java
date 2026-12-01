@@ -9,5 +9,7 @@ public final class ConfigKeys {
     public static final String ADMIN_PASSWORD = "ADMIN_PASSWORD";
     public static final String ADMIN_EMAIL = "ADMIN_EMAIL";
 
+    public static final String INTERNAL_SERVICE_TOKEN = "INTERNAL_SERVICE_TOKEN";
+
     private ConfigKeys() {}
 }

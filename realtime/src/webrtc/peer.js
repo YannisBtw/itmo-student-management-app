@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {PeerConnection} from "node-datachannel";
-import {ApiError} from "../api.js";
+import {ApiError, javaRequest} from "../api.js";
 
 const connections = new Map();
 
@@ -32,7 +32,7 @@ export function closeAllPeers() {
     }
 }
 
-export async function createPeerAnswer(offer, user) {
+export async function createPeerAnswer(offer, user, token) {
     if (!HOST_IP) {
         throw new ApiError(
             500,
@@ -58,6 +58,7 @@ export async function createPeerAnswer(offer, user) {
     const connection = {
         peer,
         user,
+        token,
         channel: null,
         timer: null
     };
@@ -205,4 +206,63 @@ export async function createPeerAnswer(offer, user) {
         closePeer(id);
         throw error;
     }
+}
+
+
+export async function broadcastStudentEvent(event) {
+
+    const message = JSON.stringify({
+        type: "STUDENT_EVENT",
+        data: event
+    });
+
+    const activeConnections = [...connections.entries()];
+
+    await Promise.allSettled(
+        activeConnections.map(async ([id, connection]) => {
+            try {
+                const channel = connection.channel;
+
+                if (!channel || !channel.isOpen()) {
+                    return;
+                }
+
+                const user = await javaRequest({
+                    path: "/auth/me",
+                    token: connection.token
+                });
+
+                if (user?.role !== "ADMIN") {
+                    closePeer(id);
+                    return;
+                }
+
+                if (
+                    !connections.has(id) ||
+                    !channel.isOpen()
+                ) {
+                    return;
+                }
+
+                const sent = channel.sendMessage(message);
+
+                if (!sent) {
+                    closePeer(id);
+                    return;
+                }
+
+                console.log(
+                    `[WEBRTC] Sent ${event.type} to ${user.username}`
+                );
+
+            } catch (error) {
+                console.error(
+                    `[WEBRTC] Delivery failed: ${id}`,
+                    error.message
+                );
+
+                closePeer(id);
+            }
+        })
+    );
 }

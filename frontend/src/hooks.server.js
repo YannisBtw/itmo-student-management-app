@@ -49,6 +49,10 @@ async function resolveUser(cookies) {
 export async function handle({event, resolve}) {
     const {cookies, url} = event;
 
+    if (url.pathname === "/internal/cache/students") {
+        return resolve(event);
+    }
+
     const user = await resolveUser(cookies);
 
     event.locals.user = user;

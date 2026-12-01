@@ -9,6 +9,8 @@ import {auditRepository} from "./audit/service.js";
 import {handleSignaling} from "./webrtc/signaling.js";
 import {closeAllPeers} from "./webrtc/peer.js";
 
+import {startEventConsumer, stopEventConsumer} from "./events/consumer.js";
+
 const port = Number(
     process.env.REALTIME_PORT ?? 3001
 );
@@ -84,9 +86,13 @@ server.listen(port, "0.0.0.0", () => {
     console.log(
         `Realtime service listening on ${port}`
     );
+
+    startEventConsumer();
 });
 
 function shutdown() {
+    stopEventConsumer();
+
     closeAllPeers();
 
     server.close(() => process.exit(0));

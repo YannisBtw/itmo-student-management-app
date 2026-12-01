@@ -57,7 +57,7 @@ export async function handleSignaling(
         );
     }
 
-    const {user} = await requireUser(
+    const {user, token} = await requireUser(
         request,
         ["ADMIN"]
     );
@@ -95,7 +95,8 @@ export async function handleSignaling(
 
     const answer = await createPeerAnswer(
         offer,
-        user
+        user,
+        token
     );
 
     sendJson(response, 200, answer);
