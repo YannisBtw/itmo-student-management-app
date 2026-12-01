@@ -24,10 +24,15 @@ export class CsvSerializer extends Transform {
     _transform(student, _encoding, callback) {
         try {
             let output = '';
+
             if (this.first && this.includeHeader) {
                 output += UTF8_BOM + `${CSV_HEADERS.join(',')}\r\n`;
             }
+
+            this.first = false;
+
             output += `${studentToCsvRow(student).map(escapeCsv).join(',')}\r\n`;
+
             callback(null, output);
         } catch (error) {
             callback(error);

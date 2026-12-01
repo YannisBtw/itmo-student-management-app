@@ -61,6 +61,13 @@ test('exports all pages only after revision is stable and cleans temporary files
 
         assert.equal(response.body().charCodeAt(0), 0xFEFF);
 
+        assert.equal(response.body().split('\uFEFF').length - 1, 1);
+
+        assert.match(response.body(), /"Иван, Иван"/);
+        assert.match(response.body(), /"a""b"/);
+
+        assert.deepEqual(await readdir(root), []);
+
         assert.match(response.body(), /"Иван, Иван"/);
         assert.match(response.body(), /"a""b"/);
 
