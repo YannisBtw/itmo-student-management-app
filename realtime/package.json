@@ -11,5 +11,7 @@
   "engines": {
     "node": ">=22"
   },
-  "dependencies": {}
+  "dependencies": {
+    "node-datachannel": "0.33.6"
+  }
 }

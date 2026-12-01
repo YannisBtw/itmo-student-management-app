@@ -75,6 +75,11 @@ services:
       JAVA_API_URL: http://backend:8080/web-lab-3/api
       AUDIT_FILE: /app/data/audit.jsonl
 
+      WEBRTC_HOST_IP: ${WEBRTC_HOST_IP}
+      WEBRTC_PORT_BEGIN: 50000
+      WEBRTC_PORT_END: 50019
+      ALLOWED_ORIGIN: http://localhost:3000
+
     volumes:
       - audit_data:/app/data
 
@@ -83,6 +88,9 @@ services:
 
     expose:
       - "3001"
+
+    ports:
+      - "50000-50019:50000-50019/udp"
 
     healthcheck:
       test:
