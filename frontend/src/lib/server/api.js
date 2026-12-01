@@ -6,6 +6,9 @@ const BASE_URL = (env.API_BASE_URL ?? "http://localhost:8080/api").replace(
     ""
 );
 
+const REALTIME_BASE_URL = (env.REALTIME_API_URL ?? "http://realtime:3001").replace(
+    /\/+$/, "") + "/api/realtime";
+
 const KNOWN_MESSAGES = {
     "Invalid credentials": "Неверный логин или пароль",
     "Username already taken": "Имя пользователя уже занято",
@@ -54,8 +57,15 @@ export function getErrorMessage(error) {
         : "Произошла непредвиденная ошибка";
 }
 
-function buildUrl(path, query) {
-    const url = BASE_URL + (path.startsWith("/") ? path : "/" + path);
+function buildUrl(path, query, service = "java") {
+
+    const baseUrl = service === "realtime"
+        ? REALTIME_BASE_URL
+        : BASE_URL;
+
+    const url = baseUrl + (
+        path.startsWith("/") ? path : "/" + path
+    );
 
     if (!query) return url;
 
@@ -94,11 +104,12 @@ export async function apiRequest({
                                      token,
                                      auth = true,
                                      cookieHeader,
-                                     raw = false
+                                     raw = false,
+                                     service = "java"
                                  }) {
     const {fetch} = getRequestEvent();
 
-    const url = buildUrl(path, query);
+    const url = buildUrl(path, query, service);
 
     const headers = {
         Accept: "application/json"

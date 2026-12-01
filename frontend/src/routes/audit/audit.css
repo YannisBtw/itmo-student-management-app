@@ -1,0 +1,60 @@
+.audit-table-wrap {
+    overflow-x: auto;
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.audit-table {
+    width: 100%;
+
+    border-collapse: collapse;
+
+    font-size: 15px;
+}
+
+.audit-table th,
+.audit-table td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.audit-table th {
+    color: var(--text-h);
+    background: var(--accent-bg);
+}
+
+.audit-table tr:last-child td {
+    border-bottom: none;
+}
+
+.audit-table tbody tr:hover {
+    background: var(--accent-bg);
+}
+
+.audit-type {
+    font-weight: 500;
+}
+
+.audit-type.STUDENT_CREATED {
+    color: #16a34a;
+}
+
+.audit-type.STUDENT_UPDATED {
+    color: #2563eb;
+}
+
+.audit-type.STUDENT_DELETED {
+    color: #dc2626;
+}
+
+.audit-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+
+    gap: 16px;
+    margin-top: 20px;
+}

@@ -11,7 +11,8 @@ import {
 
 function isAdminOnlyPath(path) {
     return path === "/students/new" ||
-        /^\/students\/[^/]+\/edit$/.test(path);
+        /^\/students\/[^/]+\/edit$/.test(path) ||
+        path === "/audit";
 }
 
 
@@ -65,7 +66,8 @@ export async function handle({event, resolve}) {
     const isProtectedPath =
         path === "/students" ||
         path.startsWith("/students/") ||
-        path === "/profile";
+        path === "/profile" ||
+        path === "/audit";
 
     const isGuestPath =
         path === "/login" ||

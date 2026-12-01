@@ -1,5 +1,5 @@
 <script>
-    import { realtimeRequest, realtimeErrorMessage } from "../../../services/realtimeHttp.js";
+    import { realtimeRequest, realtimeErrorMessage } from "$lib/realtime/http.js";
     import "./CsvExport.css";
     let exporting = $state(false);
     let error = $state("");

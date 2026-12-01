@@ -127,7 +127,13 @@ export async function importCsv({source, token, javaRequest, maxBytes = MAX_CSV_
                     stopped = true;
                     continue;
                 } else if (status === 502 || status === 503 || status === 504 || status === 0 || error.name === 'AbortError') {
-                    if (error.code === 'ETIMEDOUT' || error.name === 'AbortError' || status === 0 || status === 504) {
+                    if (
+                        error.code === 'ETIMEDOUT' ||
+                        error.code === 'NETWORK_ERROR' ||
+                        error.name === 'AbortError' ||
+                        status === 0 ||
+                        status === 504
+                    ) {
                         report.processed += 1;
                         report.unknown += 1;
                         addError(report, {

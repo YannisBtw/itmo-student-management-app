@@ -1,5 +1,5 @@
 <script>
-    import { realtimeRequest } from "../../../services/realtimeHttp.js";
+    import {realtimeRequest} from "$lib/realtime/http.js";
     import "./CsvImport.css";
     let { onReport = () => {}, onError = () => {} } = $props();
     let selectedFile = $state(null);
