@@ -46,3 +46,8 @@ frontend/dist/
 
 # Java / Maven
 backend/target/
+
+# Realtime Node.js
+realtime/node_modules/
+realtime/data/
+realtime/.env
