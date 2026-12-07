@@ -11,6 +11,8 @@ import {closeAllPeers} from "./webrtc/peer.js";
 
 import {startEventConsumer, stopEventConsumer} from "./events/consumer.js";
 
+import {pool} from "./db.js";
+
 const port = Number(
     process.env.REALTIME_PORT ?? 3001
 );
