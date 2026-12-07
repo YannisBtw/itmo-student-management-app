@@ -668,6 +668,8 @@ itmo-student-management-app/
 │   │   ├── init.sql                   # Итоговая схема новой БД
 │   │   ├── 002-create-student-events-role.sh
 │   │   ├── grant_student_events_reader.sql
+│   │   ├── checks/
+│   │       └── soft_delete_integrity.sql
 │   │   └── migrations/
 │   │       ├── V2__create_outbox_events.sql
 │   │       ├── V3__add_student_version.sql
@@ -840,7 +842,11 @@ curl -i http://localhost:3000/api/realtime/health
 | `V5__append_only_scd4_and_integrity.sql` | Append-only история, триггеры, проверка данных, счётчик ревизии и отчёт |
 | `V6__soft_delete.sql` | Добавление deleted_at, частичного индекса, заполнение статуса по истории и обновление ограничений согласованности |
 
-**Не запускайте V2–V5 поверх чистой базы, уже инициализированной текущим `init.sql`.** Для перехода со старой ЛР6, где V2/V3 уже применены, нужны V4 и V5. Миграции V4/V5 не следует произвольно запускать повторно.
+**Не запускайте V2–V6 поверх чистой базы, уже инициализированной текущим `init.sql`.**
+
+- Для перехода со старой ЛР6, где V2/V3 уже применены, необходимы V4, V5 и V6.
+- Для перехода с предыдущей реализации SCD Type 4, где V4/V5 уже применены, необходима только V6.
+- Повторное применение уже выполненных миграций не предусмотрено.
 
 <details>
 <summary><b>Пошаговое обновление существующей БД (PowerShell)</b></summary>
@@ -887,6 +893,7 @@ docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" scd_migration_c
 docker compose exec postgres sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d scd_migration_check /tmp/before-scd.dump'
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d scd_migration_check -f /migrations/V4__scd_type_4_history.sql'
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d scd_migration_check -f /migrations/V5__append_only_scd4_and_integrity.sql'
+docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d scd_migration_check -f /migrations/V6__soft_delete.sql'
 ```
 
 Выполняйте команды по одной. База `scd_migration_check` должна быть новой; при ошибке не продолжайте следующую миграцию. Если исходная схема ещё не имеет старых Outbox и версии, сначала проверьте применимость V2/V3 и примените их в соответствующем порядке на копии.
@@ -900,6 +907,7 @@ docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USE
 ```powershell
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /migrations/V4__scd_type_4_history.sql'
 docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /migrations/V5__append_only_scd4_and_integrity.sql'
+docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /migrations/V6__soft_delete.sql'
 ```
 
 При необходимости V2/V3 применяются перед V4 только на соответствующей старой схеме, как и в пробном прогоне. Если V4 успешно выполнена, а V5 завершилась ошибкой, остановитесь: V4 уже могла зафиксировать изменения. Не запускайте всю цепочку повторно без анализа состояния БД или восстановления резервной копии.
