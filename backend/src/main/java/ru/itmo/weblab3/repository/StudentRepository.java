@@ -18,10 +18,7 @@ public class StudentRepository {
 
     public List<Student> findAll() {
         return entityManager
-                .createQuery("SELECT s FROM Student s WHERE EXISTS (" +
-                        "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
-                        "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
-                        "AND h.eventType <> 'STUDENT_DELETED')", Student.class)
+                .createQuery("SELECT s FROM Student s WHERE s.deletedAt IS NULL", Student.class)
                 .getResultList();
     }
 
@@ -40,10 +37,7 @@ public class StudentRepository {
             Integer size
     ) {
         StringBuilder jpql = new StringBuilder(
-                "SELECT s FROM Student s WHERE EXISTS (" +
-                "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
-                "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
-                        "AND h.eventType <> 'STUDENT_DELETED')"
+                "SELECT s FROM Student s WHERE s.deletedAt IS NULL"
         );
 
         if (fullName != null && !fullName.isBlank()) {
@@ -179,18 +173,17 @@ public class StudentRepository {
 
     public Optional<Student> findById(Long id) {
         return entityManager.createQuery(
-                "SELECT s FROM Student s WHERE s.id = :id AND EXISTS (" +
-                        "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
-                        "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
-                        "AND h.eventType <> 'STUDENT_DELETED')",
+                "SELECT s FROM Student s WHERE s.id = :id AND s.deletedAt IS NULL",
                 Student.class
         ).setParameter("id", id).getResultStream().findFirst();
     }
 
+    /** Administrative operations (delete/restore) need to see logically deleted students too. */
     public Optional<Student> findIncludingDeletedById(Long id) {
         return Optional.ofNullable(entityManager.find(Student.class, id));
     }
 
+    /** Deliberately includes deleted students: ISU ID stays globally unique. */
     public Optional<Student> findByIsuId(Integer isuId) {
         return entityManager
                 .createQuery(
@@ -207,9 +200,5 @@ public class StudentRepository {
         entityManager.flush();
 
         return student;
-    }
-
-    public void delete(Student student) {
-        entityManager.remove(student);
     }
 }

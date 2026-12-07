@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "students")
@@ -45,6 +46,15 @@ public class Student {
 
     @Column(name = "notes", length = 255)
     private String notes;
+
+    /**
+     * Soft delete marker: NULL = active student, non-NULL = logically deleted.
+     * Maintained only by StudentService.delete()/restore() together with a history snapshot;
+     * it equals created_at of the STUDENT_DELETED snapshot (enforced by a deferred DB trigger).
+     */
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
+
     protected Student() {
     }
 
@@ -104,6 +114,10 @@ public class Student {
 
     public String getNotes() {
         return notes;
+    }
+
+    public OffsetDateTime getDeletedAt() {
+        return deletedAt;
     }
 
 
