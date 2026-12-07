@@ -204,13 +204,22 @@ public class StudentResource {
         return Response.noContent().build();
     }
 
+    @POST
+    @Path("/{id}/restore")
+    public Response restoreStudent(@PathParam("id") Long id) {
+        StudentResponseDto restoredStudent = studentService.restore(id, actor());
+        LOG.info("Student restored: id=" + id + ", by=" + Logs.clean(actor()));
+        return Response.ok(restoredStudent).build();
+    }
+
     @PATCH
     @Path("/{id}")
     public Response patchStudent(
             @PathParam("id") Long id,
-            @Valid StudentPatchDto dto
+            @Valid StudentPatchDto dto,
+            @HeaderParam("If-Match") Long expectedVersion
     ) {
-        StudentResponseDto updatedStudent = studentService.patch(id, dto, actor());
+        StudentResponseDto updatedStudent = studentService.patch(id, dto, actor(), expectedVersion);
 
         LOG.info(
                 "Student updated (PATCH): id="

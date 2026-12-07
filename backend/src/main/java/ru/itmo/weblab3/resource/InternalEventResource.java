@@ -12,7 +12,6 @@ import ru.itmo.weblab3.service.OutboxService;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.UUID;
 
 @Public
 @Path("/internal/events")
@@ -27,6 +26,12 @@ public class InternalEventResource {
         String expected = ConfigProvider.get(
                 ConfigKeys.INTERNAL_SERVICE_TOKEN
         );
+
+        if (expected == null || expected.isBlank()) {
+            throw new ForbiddenException(
+                    "Internal service token is not configured"
+            );
+        }
 
         if (token == null || !MessageDigest.isEqual(
                 expected.getBytes(StandardCharsets.UTF_8),
@@ -68,15 +73,17 @@ public class InternalEventResource {
             String token,
 
             @PathParam("id")
-            UUID eventId
+            Long historyId
     ) {
         verifyToken(token);
 
-        if (!outboxService.acknowledge(eventId)) {
-            throw new NotFoundException(
-                    "Event not found"
+        if (historyId == null || historyId <= 0) {
+            throw new BadRequestException(
+                    "Invalid history ID"
             );
         }
+
+        outboxService.acknowledge(historyId);
 
         return Response.noContent().build();
     }

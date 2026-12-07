@@ -81,6 +81,10 @@
     color: #6b7280;
 }
 
+.notification.STUDENT_RESTORED {
+    border-left-color: #9333ea;
+}
+
 @keyframes notification-appear {
     from {
         opacity: 0;

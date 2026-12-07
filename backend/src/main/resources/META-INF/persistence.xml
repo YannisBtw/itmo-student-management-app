@@ -11,6 +11,7 @@
         <jta-data-source>jdbc/StudentDS</jta-data-source>
 
         <class>ru.itmo.weblab3.entity.Student</class>
+        <class>ru.itmo.weblab3.entity.StudentHistory</class>
         <class>ru.itmo.weblab3.entity.User</class>
         <class>ru.itmo.weblab3.entity.RefreshToken</class>
 

@@ -1,4 +1,3 @@
-import {appendAuditEvent} from "../audit/service.js";
 import {broadcastStudentEvent} from "../webrtc/peer.js";
 
 const FRONTEND_URL = (
@@ -12,10 +11,12 @@ async function invalidateStudentCache() {
         FRONTEND_URL + "/internal/cache/students",
         {
             method: "POST",
+
             headers: {
                 "X-Internal-Token":
                 process.env.INTERNAL_SERVICE_TOKEN
             },
+
             signal: AbortSignal.timeout(5000)
         }
     );
@@ -30,12 +31,6 @@ async function invalidateStudentCache() {
 }
 
 export async function handleStudentEvent(event) {
-
-    await appendAuditEvent(event);
-
-    console.log(
-        `[EVENTS] Audit saved: ${event.eventId}`
-    );
 
     await invalidateStudentCache();
 

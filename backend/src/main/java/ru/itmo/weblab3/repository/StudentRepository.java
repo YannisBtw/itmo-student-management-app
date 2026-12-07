@@ -18,7 +18,10 @@ public class StudentRepository {
 
     public List<Student> findAll() {
         return entityManager
-                .createQuery("SELECT s FROM Student s", Student.class)
+                .createQuery("SELECT s FROM Student s WHERE EXISTS (" +
+                        "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
+                        "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
+                        "AND h.eventType <> 'STUDENT_DELETED')", Student.class)
                 .getResultList();
     }
 
@@ -37,7 +40,10 @@ public class StudentRepository {
             Integer size
     ) {
         StringBuilder jpql = new StringBuilder(
-                "SELECT s FROM Student s WHERE 1 = 1"
+                "SELECT s FROM Student s WHERE EXISTS (" +
+                "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
+                "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
+                        "AND h.eventType <> 'STUDENT_DELETED')"
         );
 
         if (fullName != null && !fullName.isBlank()) {
@@ -172,9 +178,17 @@ public class StudentRepository {
     }
 
     public Optional<Student> findById(Long id) {
-        return Optional.ofNullable(
-                entityManager.find(Student.class, id)
-        );
+        return entityManager.createQuery(
+                "SELECT s FROM Student s WHERE s.id = :id AND EXISTS (" +
+                        "SELECT h.id FROM StudentHistory h WHERE h.student = s " +
+                        "AND h.version = (SELECT MAX(h2.version) FROM StudentHistory h2 WHERE h2.student = s) " +
+                        "AND h.eventType <> 'STUDENT_DELETED')",
+                Student.class
+        ).setParameter("id", id).getResultStream().findFirst();
+    }
+
+    public Optional<Student> findIncludingDeletedById(Long id) {
+        return Optional.ofNullable(entityManager.find(Student.class, id));
     }
 
     public Optional<Student> findByIsuId(Integer isuId) {

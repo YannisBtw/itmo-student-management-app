@@ -6,8 +6,10 @@ const BASE_URL = (env.API_BASE_URL ?? "http://localhost:8080/api").replace(
     ""
 );
 
-const REALTIME_BASE_URL = (env.REALTIME_API_URL ?? "http://realtime:3001").replace(
-    /\/+$/, "") + "/api/realtime";
+const REALTIME_BASE_URL = (
+    env.REALTIME_API_URL ??
+    "http://student-events-service:3001"
+).replace(/\/+$/, "") + "/api/realtime";
 
 const KNOWN_MESSAGES = {
     "Invalid credentials": "Неверный логин или пароль",
@@ -17,7 +19,10 @@ const KNOWN_MESSAGES = {
     "Authentication required": "Требуется вход в систему",
     "Invalid or expired token": "Сессия истекла. Войдите заново",
     "Insufficient role": "Недостаточно прав для этого действия",
-    "ADMIN role required": "Это действие доступно только администратору"
+    "ADMIN role required": "Это действие доступно только администратору",
+    "Student version conflict": "Студент был изменён другим пользователем. Обновите страницу перед повторным редактированием",
+    "Student is not deleted": "Студент уже находится в списке активных студентов",
+    "Student is already deleted": "Студент уже удалён"
 };
 
 const STATUS_MESSAGES = {
@@ -105,14 +110,16 @@ export async function apiRequest({
                                      auth = true,
                                      cookieHeader,
                                      raw = false,
-                                     service = "java"
+                                     service = "java",
+                                     headers: extraHeaders = {}
                                  }) {
     const {fetch} = getRequestEvent();
 
     const url = buildUrl(path, query, service);
 
     const headers = {
-        Accept: "application/json"
+        Accept: "application/json",
+        ...extraHeaders
     };
 
     if (body !== undefined) {

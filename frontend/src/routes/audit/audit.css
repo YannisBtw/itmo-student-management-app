@@ -58,3 +58,11 @@
     gap: 16px;
     margin-top: 20px;
 }
+
+.audit-type.STUDENT_RESTORED {
+    color: #9333ea;
+}
+
+.audit-type.STUDENT_BASELINED {
+    color: #6b7280;
+}

@@ -1,5 +1,5 @@
 {
-  "name": "student-management-realtime",
+  "name": "student-events-service",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "node-datachannel": "0.33.6"
+    "node-datachannel": "0.33.6",
+    "pg": "^8.23.1"
   }
 }

@@ -1,15 +1,19 @@
 <script>
     import {invalidate} from "$app/navigation";
+    import {enhance} from "$app/forms";
+
     import "./audit.css";
 
-    let {data} = $props();
+    let {data, form} = $props();
 
     let refreshing = $state(false);
 
     const TITLES = {
         STUDENT_CREATED: "Создание",
         STUDENT_UPDATED: "Редактирование",
-        STUDENT_DELETED: "Удаление"
+        STUDENT_DELETED: "Удаление",
+        STUDENT_RESTORED: "Восстановление",
+        STUDENT_BASELINED: "Начальная версия"
     };
 
     let totalPages = $derived(
@@ -68,6 +72,12 @@
     </button>
 </div>
 
+{#if form?.error}
+    <p class="error" role="alert">
+        {form.error}
+    </p>
+{/if}
+
 <form
     class="filters audit-filters"
     method="GET"
@@ -78,6 +88,8 @@
         <option value="STUDENT_CREATED">Создание</option>
         <option value="STUDENT_UPDATED">Редактирование</option>
         <option value="STUDENT_DELETED">Удаление</option>
+        <option value="STUDENT_RESTORED">Восстановление</option>
+        <option value="STUDENT_BASELINED">Начальная версия</option>
     </select>
 
     <input
@@ -117,6 +129,7 @@
                     <th>Студент</th>
                     <th>ИСУ</th>
                     <th>Автор</th>
+                    <th>Действия</th>
                 </tr>
             </thead>
 
@@ -141,6 +154,39 @@
 
                         <td>
                             {event.actor}
+                        </td>
+
+                        <td>
+                            {#if event.type === "STUDENT_DELETED"}
+
+                                <form
+                                    method="POST"
+                                    action="?/restore"
+                                    use:enhance={({cancel}) => {
+                                        if (!confirm(
+                                            "Восстановить студента?"
+                                        )) {
+                                            cancel();
+                                        }
+                                    }}
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="studentId"
+                                        value={event.student.id}
+                                    />
+
+                                    <button
+                                        class="button"
+                                        type="submit"
+                                    >
+                                        Восстановить
+                                    </button>
+                                </form>
+
+                            {:else}
+                                —
+                            {/if}
                         </td>
                     </tr>
                 {/each}

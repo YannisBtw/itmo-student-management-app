@@ -5,7 +5,8 @@ import {publishStudentEvent} from "./events.js";
 const EVENT_TYPES = new Set([
     "STUDENT_CREATED",
     "STUDENT_UPDATED",
-    "STUDENT_DELETED"
+    "STUDENT_DELETED",
+    "STUDENT_RESTORED"
 ]);
 
 function waitForIceGathering(peer, signal) {

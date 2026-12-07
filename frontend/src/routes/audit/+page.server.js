@@ -1,10 +1,14 @@
-import {error} from "@sveltejs/kit";
+import {error, fail, redirect} from "@sveltejs/kit";
 import {apiRequest} from "$lib/server/api.js";
+
+import {restoreStudent} from "$lib/server/students.js";
 
 const TYPES = new Set([
     "STUDENT_CREATED",
     "STUDENT_UPDATED",
-    "STUDENT_DELETED"
+    "STUDENT_DELETED",
+    "STUDENT_RESTORED",
+    "STUDENT_BASELINED"
 ]);
 
 export async function load({locals, url, depends}) {
@@ -70,3 +74,46 @@ export async function load({locals, url, depends}) {
         }
     };
 }
+
+
+export const actions = {
+
+    restore: async ({request, locals}) => {
+
+        if (locals.user?.role !== "ADMIN") {
+            return fail(403, {
+                error: "Недостаточно прав"
+            });
+        }
+
+        const form = await request.formData();
+
+        const id = String(
+            form.get("studentId") ?? ""
+        );
+
+        if (!/^[1-9]\d*$/.test(id)) {
+            return fail(400, {
+                error: "Некорректный ID студента"
+            });
+        }
+
+        try {
+            await restoreStudent(
+                locals.token,
+                id
+            );
+
+        } catch (e) {
+            return fail(e.status || 500, {
+                error: e.userMessage ??
+                    "Не удалось восстановить студента"
+            });
+        }
+
+        throw redirect(
+            303,
+            `/students/${id}`
+        );
+    }
+};

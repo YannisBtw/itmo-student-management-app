@@ -1,115 +1,98 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
-import {join} from 'node:path';
-import {tmpdir} from 'node:os';
-import {createAuditRepository} from '../../src/audit/repository.js';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-const event = id => ({
-    eventId: id,
-    type: 'STUDENT_CREATED',
-    occurredAt: '2026-11-30T17:00:00Z',
-    actor: 'admin',
-    student: {id: 1, isuId: 123456, fullName: 'Иванов'}
-});
+import {
+    createAuditRepository
+} from "../../src/audit/repository.js";
 
-test('serializes concurrent appends and deduplicates after restart', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'audit-test-'));
-    const path = join(dir, 'audit.jsonl');
-    try {
-        const repo = createAuditRepository(path);
-        const results = await Promise.all([repo.append(event('a')), repo.append(event('a')), repo.append(event('b'))]);
-        assert.deepEqual(results.map(x => x.duplicate), [false, true, false]);
-        assert.equal((await readFile(path, 'utf8')).trim().split('\n').length, 2);
-        const restored = createAuditRepository(path);
-        await restored.ensureReady();
-        assert.deepEqual(await restored.append(event('a')), {duplicate: true});
-        const page = await restored.list({page: 0, size: 1});
-        assert.equal(page.total, 2);
-        assert.equal(page.items[0].eventId, 'b');
-    } finally {
-        await rm(dir, {recursive: true, force: true});
-    }
-});
+test("reads paginated audit records", async () => {
 
-test('refreshes JSONL records appended by the outbox consumer in another process', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'audit-refresh-test-'));
-    const path = join(dir, 'audit.jsonl');
-    try {
-        const apiReader = createAuditRepository(path);
-        await apiReader.ensureReady();
-        const outboxWriter = createAuditRepository(path);
-        await outboxWriter.append(event('external-event'));
-        const page = await apiReader.list({page: 0, size: 20});
-        assert.equal(page.total, 1);
-        assert.equal(page.items[0].eventId, 'external-event');
-    } finally {
-        await rm(dir, {recursive: true, force: true});
-    }
-});
+    const calls = [];
 
-test('ignores an incomplete trailing JSONL append until its newline is written', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'audit-tail-test-'));
-    const path = join(dir, 'audit.jsonl');
-    const {writeFile, appendFile} = await import('node:fs/promises');
-    const serialized = JSON.stringify(event('tail-event'));
-    try {
-        await writeFile(path, serialized, 'utf8');
-        const repo = createAuditRepository(path);
-        await repo.ensureReady();
-        assert.equal((await repo.list({page: 0, size: 10})).total, 0);
-        await appendFile(path, '\n', 'utf8');
-        assert.equal((await repo.list({page: 0, size: 10})).total, 1);
-    } finally {
-        await rm(dir, {recursive: true, force: true});
-    }
-});
+    const pool = {
+        async query(sql, values) {
 
-test('recovers incomplete trailing record before append', async () => {
+            calls.push({sql, values});
 
-    const dir = await mkdtemp(
-        join(tmpdir(), 'audit-recovery-test-')
+            if (sql.includes("COUNT(*)")) {
+                return {
+                    rows: [{total: "1"}]
+                };
+            }
+
+            return {
+                rows: [{
+                    event_id: "101",
+                    student_id: "15",
+                    actor: "admin",
+                    action: "STUDENT_CREATED",
+
+                    created_at: new Date(
+                        "2026-12-01T10:00:00Z"
+                    ),
+
+                    fullname: "Иванов Иван",
+                    isuid: 123456
+                }]
+            };
+        }
+    };
+
+    const repository =
+        createAuditRepository(pool);
+
+    const result = await repository.list({
+        page: 1,
+        size: 20,
+        type: "STUDENT_CREATED",
+        actor: "adm"
+    });
+
+    assert.equal(result.total, 1);
+    assert.equal(result.page, 1);
+
+    assert.equal(
+        result.items[0].eventId,
+        "101"
     );
 
-    const path = join(dir, 'audit.jsonl');
+    assert.equal(
+        result.items[0].student.id,
+        15
+    );
 
-    try {
-        const {appendFile} =
-            await import('node:fs/promises');
+    assert.equal(
+        result.items[0].type,
+        "STUDENT_CREATED"
+    );
 
-        const repo = createAuditRepository(path);
+    assert.deepEqual(
+        calls[0].values,
+        ["STUDENT_CREATED", "adm"]
+    );
 
-        await repo.append(event('a'));
+    assert.deepEqual(
+        calls[1].values,
+        ["STUDENT_CREATED", "adm", 20, 20]
+    );
 
-        await appendFile(
-            path,
-            '{"eventId":"b","type":',
-            'utf8'
-        );
+    assert.match(
+        calls[1].sql,
+        /FROM audit_log/
+    );
+});
 
-        const restored = createAuditRepository(path);
+test("checks audit view availability", async () => {
 
-        await restored.append(event('b'));
+    const pool = {
+        async query(sql) {
+            assert.match(sql, /FROM audit_log/);
+            return {rows: []};
+        }
+    };
 
-        const page = await restored.list();
+    const repository =
+        createAuditRepository(pool);
 
-        assert.equal(page.total, 2);
-
-        const content = await readFile(path, 'utf8');
-
-        const records = content.trim()
-            .split('\n')
-            .map(line => JSON.parse(line));
-
-        assert.deepEqual(
-            records.map(record => record.eventId),
-            ['a', 'b']
-        );
-
-    } finally {
-        await rm(dir, {
-            recursive: true,
-            force: true
-        });
-    }
+    await repository.ensureReady();
 });

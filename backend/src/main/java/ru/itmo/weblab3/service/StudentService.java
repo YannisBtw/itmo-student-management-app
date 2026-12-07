@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.persistence.PersistenceException;
 import ru.itmo.weblab3.exception.ConflictException;
 import ru.itmo.weblab3.dto.StudentCreateDto;
@@ -19,6 +20,7 @@ import ru.itmo.weblab3.repository.StudentRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.sql.SQLException;
 
 @ApplicationScoped
@@ -153,7 +155,7 @@ public class StudentService {
         if (existingStudent != null
                 && !existingStudent.getId().equals(currentStudentId)) {
             throw new ConflictException(
-                    "Студент с таким ISU ID уже существует"
+                    "Студент с таким ISU ID уже существует; если он удалён, восстановите существующую запись"
             );
         }
     }
@@ -180,10 +182,63 @@ public class StudentService {
         } catch (PersistenceException exception) {
             throw translateWriteError(exception);
         }
-
         StudentResponseDto result = toResponseDto(savedStudent);
-        outboxService.studentEvent("STUDENT_CREATED", result.getId(), actor, null, result);
+        writeHistory(result, "STUDENT_CREATED", actor);
         return result;
+    }
+
+
+    private Long writeHistory(StudentResponseDto student, String eventType, String actor) {
+        Number id = (Number) entityManager.createNativeQuery("""
+                        INSERT INTO students_history (
+                            student_id, fullname, isuid, student_group, dormitorynumber,
+                            roomnumber, moveindate, isforeign, notes, version,
+                            event_type, actor, created_at
+                        ) VALUES (
+                            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, now()
+                        ) RETURNING id
+                        """)
+                .setParameter(1, student.getId())
+                .setParameter(2, student.getFullName())
+                .setParameter(3, student.getIsuId())
+                .setParameter(4, student.getGroup())
+                .setParameter(5, student.getDormitoryNumber())
+                .setParameter(6, student.getRoomNumber())
+                .setParameter(7, student.getMoveInDate())
+                .setParameter(8, student.getIsForeign())
+                .setParameter(9, student.getNotes())
+                .setParameter(10, student.getVersion())
+                .setParameter(11, eventType)
+                .setParameter(12, actor == null || actor.isBlank() ? "unknown" : actor)
+                .getSingleResult();
+        int revisionRows = entityManager.createNativeQuery(
+                "UPDATE dataset_revision SET revision = revision + 1 WHERE singleton = TRUE"
+        ).executeUpdate();
+        if (revisionRows != 1) {
+            throw new IllegalStateException("dataset_revision singleton row is missing");
+        }
+        outboxService.studentEvent(id.longValue());
+        return id.longValue();
+    }
+
+    private void requireExpectedVersion(Long expectedVersion, Student student) {
+        if (expectedVersion == null) {
+            throw new WebApplicationException("If-Match header is required", 428);
+        }
+        if (!expectedVersion.equals(student.getVersion())) {
+            throw new ConflictException("Student version conflict");
+        }
+    }
+
+    private boolean sameStudentData(StudentResponseDto left, StudentResponseDto right) {
+        return Objects.equals(left.getFullName(), right.getFullName())
+                && Objects.equals(left.getIsuId(), right.getIsuId())
+                && Objects.equals(left.getGroup(), right.getGroup())
+                && Objects.equals(left.getDormitoryNumber(), right.getDormitoryNumber())
+                && Objects.equals(left.getRoomNumber(), right.getRoomNumber())
+                && Objects.equals(left.getMoveInDate(), right.getMoveInDate())
+                && Objects.equals(left.getIsForeign(), right.getIsForeign())
+                && Objects.equals(left.getNotes(), right.getNotes());
     }
 
     private StudentResponseDto toResponseDto(Student student) {
@@ -201,12 +256,11 @@ public class StudentService {
         );
     }
 
-    /** Monotonic export revision: every successful student mutation inserts one outbox row
-     * in the same transaction, so the count changes atomically with student data. */
+
     @Transactional
     public long getRevision() {
         Number revision = (Number) entityManager
-                .createNativeQuery("SELECT COUNT(*) FROM outbox_events")
+                .createNativeQuery("SELECT revision FROM dataset_revision WHERE singleton = TRUE")
                 .getSingleResult();
         return revision.longValue();
     }
@@ -222,15 +276,11 @@ public class StudentService {
 
     @Transactional
     public StudentResponseDto update(Long id, StudentUpdateDto dto, String actor, Long expectedVersion) {
+        lockStudentRow(id);
         Student student = studentRepository.findById(id)
-                .orElseThrow(() ->
-                        new NotFoundException("Student not found")
-                );
-
-        StudentResponseDto oldData = toResponseDto(student);
-        if (expectedVersion != null && !expectedVersion.equals(student.getVersion())) {
-            throw new ConflictException("Student version conflict");
-        }
+                .orElseThrow(() -> new NotFoundException("Student not found"));
+        requireExpectedVersion(expectedVersion, student);
+        StudentResponseDto before = toResponseDto(student);
         checkIsuId(dto.getIsuId(), id);
 
         student.setFullName(dto.getFullName());
@@ -240,9 +290,7 @@ public class StudentService {
         student.setRoomNumber(dto.getRoomNumber());
         student.setMoveInDate(dto.getMoveInDate());
         student.setIsForeign(dto.getIsForeign());
-        student.setNotes(
-                dto.getNotes() == null ? "" : dto.getNotes()
-        );
+        student.setNotes(dto.getNotes() == null ? "" : dto.getNotes());
 
         try {
             entityManager.flush();
@@ -251,53 +299,29 @@ public class StudentService {
         }
 
         StudentResponseDto result = toResponseDto(student);
-        outboxService.studentEvent("STUDENT_UPDATED", id, actor, oldData, result);
+        if (!sameStudentData(before, result)) {
+            writeHistory(result, "STUDENT_UPDATED", actor);
+        }
         return result;
     }
 
     @Transactional
-    public StudentResponseDto patch(Long id, StudentPatchDto dto, String actor) {
-        if (dto.getIsuId() != null) {
-            checkIsuId(dto.getIsuId(), id);
-        }
-
+    public StudentResponseDto patch(Long id, StudentPatchDto dto, String actor, Long expectedVersion) {
+        lockStudentRow(id);
         Student student = studentRepository.findById(id)
-                .orElseThrow(() ->
-                        new NotFoundException("Student not found")
-                );
-        StudentResponseDto oldData = toResponseDto(student);
+                .orElseThrow(() -> new NotFoundException("Student not found"));
+        requireExpectedVersion(expectedVersion, student);
+        StudentResponseDto before = toResponseDto(student);
 
-        if (dto.getFullName() != null) {
-            student.setFullName(dto.getFullName());
-        }
-
-        if (dto.getIsuId() != null) {
-            student.setIsuId(dto.getIsuId());
-        }
-
-        if (dto.getGroup() != null) {
-            student.setGroup(dto.getGroup());
-        }
-
-        if (dto.getDormitoryNumber() != null) {
-            student.setDormitoryNumber(dto.getDormitoryNumber());
-        }
-
-        if (dto.getRoomNumber() != null) {
-            student.setRoomNumber(dto.getRoomNumber());
-        }
-
-        if (dto.getMoveInDate() != null) {
-            student.setMoveInDate(dto.getMoveInDate());
-        }
-
-        if (dto.getIsForeign() != null) {
-            student.setIsForeign(dto.getIsForeign());
-        }
-
-        if (dto.getNotes() != null) {
-            student.setNotes(dto.getNotes());
-        }
+        if (dto.getIsuId() != null) checkIsuId(dto.getIsuId(), id);
+        if (dto.getFullName() != null) student.setFullName(dto.getFullName());
+        if (dto.getIsuId() != null) student.setIsuId(dto.getIsuId());
+        if (dto.getGroup() != null) student.setGroup(dto.getGroup());
+        if (dto.getDormitoryNumber() != null) student.setDormitoryNumber(dto.getDormitoryNumber());
+        if (dto.getRoomNumber() != null) student.setRoomNumber(dto.getRoomNumber());
+        if (dto.getMoveInDate() != null) student.setMoveInDate(dto.getMoveInDate());
+        if (dto.getIsForeign() != null) student.setIsForeign(dto.getIsForeign());
+        if (dto.getNotes() != null) student.setNotes(dto.getNotes());
 
         try {
             entityManager.flush();
@@ -306,20 +330,70 @@ public class StudentService {
         }
 
         StudentResponseDto result = toResponseDto(student);
-        outboxService.studentEvent("STUDENT_UPDATED", id, actor, oldData, result);
+        if (!sameStudentData(before, result)) {
+            writeHistory(result, "STUDENT_UPDATED", actor);
+        }
         return result;
     }
 
     @Transactional
     public void delete(Long id, String actor) {
+        lockStudentRow(id);
         Student student = studentRepository.findById(id)
-                .orElseThrow(() ->
-                        new NotFoundException("Student not found")
-                );
+                .orElseThrow(() -> new NotFoundException("Student not found"));
+        String currentType = lockCurrentHistoryType(id);
+        if ("STUDENT_DELETED".equals(currentType)) {
+            throw new ConflictException("Student is already deleted");
+        }
 
-        StudentResponseDto oldData = toResponseDto(student);
-        studentRepository.delete(student);
-        outboxService.studentEvent("STUDENT_DELETED", id, actor, oldData, null);
+        entityManager.createNativeQuery("UPDATE students SET version = version + 1 WHERE id = ?1")
+                .setParameter(1, id)
+                .executeUpdate();
+        entityManager.refresh(student);
+        StudentResponseDto deletedSnapshot = toResponseDto(student);
+        writeHistory(deletedSnapshot, "STUDENT_DELETED", actor);
+    }
+
+    private void lockStudentRow(Long studentId) {
+        List<?> lockedRows = entityManager.createNativeQuery(
+                "SELECT id FROM students WHERE id = ?1 FOR UPDATE"
+        ).setParameter(1, studentId).getResultList();
+        if (lockedRows.isEmpty()) {
+            throw new NotFoundException("Student not found");
+        }
+    }
+
+    private String lockCurrentHistoryType(Long studentId) {
+        List<?> rows = entityManager.createNativeQuery("""
+                        SELECT event_type FROM students_history
+                        WHERE student_id = ?1
+                        ORDER BY version DESC
+                        LIMIT 1
+                        FOR UPDATE
+                        """)
+                .setParameter(1, studentId)
+                .getResultList();
+        return rows.isEmpty() ? null : rows.get(0).toString();
+    }
+
+    @Transactional
+    public StudentResponseDto restore(Long id, String actor) {
+        lockStudentRow(id);
+        Student student = studentRepository.findIncludingDeletedById(id)
+                .orElseThrow(() -> new NotFoundException("Student not found"));
+
+        String currentType = lockCurrentHistoryType(id);
+        if (!"STUDENT_DELETED".equals(currentType)) {
+            throw new ConflictException("Student is not deleted");
+        }
+
+        entityManager.createNativeQuery("UPDATE students SET version = version + 1 WHERE id = ?1")
+                .setParameter(1, id)
+                .executeUpdate();
+        entityManager.refresh(student);
+        StudentResponseDto restoredSnapshot = toResponseDto(student);
+        writeHistory(restoredSnapshot, "STUDENT_RESTORED", actor);
+        return restoredSnapshot;
     }
 
     private RuntimeException translateWriteError(
@@ -328,9 +402,7 @@ public class StudentService {
         Throwable cause = exception;
 
         while (cause != null) {
-
             if (cause instanceof SQLException sqlException) {
-
                 for (
                         SQLException current = sqlException;
                         current != null;
@@ -338,7 +410,7 @@ public class StudentService {
                 ) {
                     if ("23505".equals(current.getSQLState())) {
                         return new ConflictException(
-                                "Студент с таким ISU ID уже существует"
+                                "Конфликт уникальности данных студента"
                         );
                     }
                 }

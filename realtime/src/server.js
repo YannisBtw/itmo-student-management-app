@@ -31,7 +31,7 @@ const server = http.createServer(
 
                 sendJson(response, 200, {
                     status: "ok",
-                    service: "realtime"
+                    service: "student-events-service"
                 });
 
                 return;
@@ -84,18 +84,29 @@ const server = http.createServer(
 
 server.listen(port, "0.0.0.0", () => {
     console.log(
-        `Realtime service listening on ${port}`
+        `Student events service listening on ${port}`
     );
 
     startEventConsumer();
 });
 
 function shutdown() {
+
     stopEventConsumer();
 
     closeAllPeers();
 
-    server.close(() => process.exit(0));
+    server.close(async () => {
+        try {
+            await pool.end();
+
+            process.exit(0);
+        } catch (error) {
+            console.error(error);
+
+            process.exit(1);
+        }
+    });
 
     setTimeout(() => {
         process.exit(1);

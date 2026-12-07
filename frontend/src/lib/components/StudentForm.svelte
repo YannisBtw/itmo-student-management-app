@@ -29,6 +29,16 @@ use:enhance={ () => { submitting = true;
 
         return async ({ update }) => { try { await update({ reset: false }); } finally { submitting = false; } }; } }
 >
+
+    {#if student?.version != null}
+        <input
+            type="hidden"
+            name="version"
+            value={student.version}
+        />
+    {/if}
+
+
     <label>
         ФИО
 

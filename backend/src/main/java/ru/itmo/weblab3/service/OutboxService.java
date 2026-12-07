@@ -5,17 +5,12 @@ import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonReader;
-import jakarta.json.bind.Jsonb;
-import jakarta.json.bind.JsonbBuilder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
 import java.io.StringReader;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 @ApplicationScoped
 public class OutboxService {
@@ -24,78 +19,39 @@ public class OutboxService {
     private EntityManager entityManager;
 
     @Transactional
-    public void studentEvent(
-            String eventType,
-            Long studentId,
-            String actor,
-            Object oldData,
-            Object newData
-    ) {
-        Map<String, Object> payload =
-                new LinkedHashMap<>();
+    public void studentEvent(Long historyId) {
 
-        payload.put("oldData", oldData);
-        payload.put("newData", newData);
-
-        try (Jsonb jsonb = JsonbBuilder.create()) {
-
-            entityManager.createNativeQuery("""
-                INSERT INTO outbox_events
-                    (id, aggregate_type, aggregate_id,
-                     event_type, payload, actor)
-                VALUES
-                    (?1, 'STUDENT', ?2,
-                     ?3, CAST(?4 AS jsonb), ?5)
-                """)
-                    .setParameter(1, UUID.randomUUID())
-                    .setParameter(2, String.valueOf(studentId))
-                    .setParameter(3, eventType)
-                    .setParameter(4, jsonb.toJson(payload))
-                    .setParameter(
-                            5,
-                            actor == null || actor.isBlank()
-                                    ? "unknown"
-                                    : actor
-                    )
-                    .executeUpdate();
-
-        } catch (Exception e) {
-            throw new IllegalStateException(
-                    "Unable to persist student outbox event",
-                    e
-            );
-        }
+        entityManager.createNativeQuery("""
+                        INSERT INTO outbox_events (history_id)
+                        VALUES (?1)
+                        """)
+                .setParameter(1, historyId)
+                .executeUpdate();
     }
 
     @Transactional
     public JsonArray findPendingEvents(int limit) {
 
         List<?> rows = entityManager.createNativeQuery("""
-            SELECT CAST(
-                jsonb_build_object(
-                    'eventId', CAST(id AS text),
-                    'type', event_type,
-                    'occurredAt', created_at,
-                    'actor', actor,
-                    'student', jsonb_build_object(
-                        'id', CAST(aggregate_id AS bigint),
-                        'isuId', COALESCE(
-                            payload->'newData'->'isuId',
-                            payload->'oldData'->'isuId'
-                        ),
-                        'fullName', COALESCE(
-                            payload->'newData'->'fullName',
-                            payload->'oldData'->'fullName'
+                        SELECT CAST(
+                            jsonb_build_object(
+                                'eventId', CAST(h.id AS text),
+                                'type', h.event_type,
+                                'occurredAt', h.created_at,
+                                'actor', h.actor,
+                                'student', jsonb_build_object(
+                                    'id', h.student_id,
+                                    'isuId', h.isuid,
+                                    'fullName', h.fullname
+                                )
+                            ) AS text
                         )
-                    )
-                ) AS text
-            )
-            FROM outbox_events
-            WHERE processed_at IS NULL
-              AND aggregate_type = 'STUDENT'
-            ORDER BY created_at, id
-            LIMIT ?1
-            """)
+                        FROM outbox_events o
+                        JOIN students_history h
+                            ON h.id = o.history_id
+                        ORDER BY h.created_at, h.id
+                        LIMIT ?1
+                        """)
                 .setParameter(1, limit)
                 .getResultList();
 
@@ -114,17 +70,13 @@ public class OutboxService {
     }
 
     @Transactional
-    public boolean acknowledge(UUID eventId) {
+    public void acknowledge(Long historyId) {
 
-        int updated = entityManager.createNativeQuery("""
-            UPDATE outbox_events
-            SET processed_at =
-                COALESCE(processed_at, CURRENT_TIMESTAMP)
-            WHERE id = CAST(?1 AS uuid)
-            """)
-                .setParameter(1, eventId.toString())
+        entityManager.createNativeQuery("""
+                        DELETE FROM outbox_events
+                        WHERE history_id = ?1
+                        """)
+                .setParameter(1, historyId)
                 .executeUpdate();
-
-        return updated > 0;
     }
 }

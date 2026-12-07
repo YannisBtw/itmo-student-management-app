@@ -4,11 +4,12 @@
 
     import "./notifications.css";
 
-    const TITLES = {
-        STUDENT_CREATED: "Студент добавлен",
-        STUDENT_UPDATED: "Студент изменён",
-        STUDENT_DELETED: "Студент удалён"
-    };
+const TITLES = {
+    STUDENT_CREATED: "Студент добавлен",
+    STUDENT_UPDATED: "Студент изменён",
+    STUDENT_DELETED: "Студент удалён",
+    STUDENT_RESTORED: "Студент восстановлен"
+};
 
     let notifications = $state([]);
 

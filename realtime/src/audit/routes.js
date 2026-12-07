@@ -2,7 +2,13 @@ import {requireUser} from '../auth.js';
 import {sendError, sendJson} from '../http.js';
 import {listAuditEvents} from './service.js';
 
-const TYPES = new Set(['STUDENT_CREATED', 'STUDENT_UPDATED', 'STUDENT_DELETED']);
+const TYPES = new Set([
+    "STUDENT_CREATED",
+    "STUDENT_UPDATED",
+    "STUDENT_DELETED",
+    "STUDENT_RESTORED",
+    "STUDENT_BASELINED"
+]);
 
 export async function handleAudit(request, response, url) {
     if (url.pathname !== '/api/realtime/audit') return false;

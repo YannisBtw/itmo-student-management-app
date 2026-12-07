@@ -66,11 +66,21 @@ export async function createStudent(token, payload) {
 }
 
 
-export async function updateStudent(token, id, payload) {
+export async function updateStudent(
+    token,
+    id,
+    payload,
+    version
+) {
     const result = await apiRequest({
         method: "PUT",
         path: `/students/${id}`,
         body: payload,
+
+        headers: {
+            "If-Match": String(version)
+        },
+
         token
     });
 
@@ -84,6 +94,20 @@ export async function deleteStudent(token, id) {
     const result = await apiRequest({
         method: "DELETE",
         path: `/students/${id}`,
+        token
+    });
+
+    clearCache();
+
+    return result;
+}
+
+
+export async function restoreStudent(token, id) {
+
+    const result = await apiRequest({
+        method: "POST",
+        path: `/students/${id}/restore`,
         token
     });
 
