@@ -67,7 +67,8 @@ export async function handle({event, resolve}) {
         path === "/students" ||
         path.startsWith("/students/") ||
         path === "/profile" ||
-        path === "/audit";
+        path === "/audit" ||
+        path === "/rag";
 
     const isGuestPath =
         path === "/login" ||

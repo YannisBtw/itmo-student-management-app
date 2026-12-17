@@ -13,9 +13,21 @@ import {startEventConsumer, stopEventConsumer} from "./events/consumer.js";
 
 import {pool} from "./db.js";
 
-const port = Number(
-    process.env.REALTIME_PORT ?? 3001
-);
+import {ragConfig} from "./rag/config.js";
+import {createRagRuntime} from "./rag/queue.js";
+import {handleRag} from "./rag/routes.js";
+import {attachRagWebSocket} from "./rag/websocket.js";
+
+const port = Number(process.env.REALTIME_PORT ?? 3001);
+
+const config = ragConfig();
+
+let ragRuntime = null;
+
+if (config.enabled) {
+    ragRuntime = await createRagRuntime(config);
+    console.log("RAG runtime initialized");
+}
 
 const server = http.createServer(
     async (request, response) => {
@@ -38,6 +50,12 @@ const server = http.createServer(
 
                 return;
             }
+
+            if (
+                await handleRag(
+                    request, response, url, ragRuntime
+                )
+            ) return;
 
             if (
                 await handleSignaling(
@@ -84,6 +102,11 @@ const server = http.createServer(
     }
 );
 
+const closeRagWebSocket = attachRagWebSocket(
+    server,
+    ragRuntime
+);
+
 server.listen(port, "0.0.0.0", () => {
     console.log(
         `Student events service listening on ${port}`
@@ -92,14 +115,23 @@ server.listen(port, "0.0.0.0", () => {
     startEventConsumer();
 });
 
+let shuttingDown = false;
+
 function shutdown() {
+    if (shuttingDown) return;
+
+    shuttingDown = true;
 
     stopEventConsumer();
 
     closeAllPeers();
 
+    closeRagWebSocket();
+
     server.close(async () => {
         try {
+            await ragRuntime?.close();
+
             await pool.end();
 
             process.exit(0);

@@ -1,0 +1,261 @@
+.rag-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.rag-panel {
+    padding: 24px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+}
+
+.rag-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rag-form label {
+    font-size: 15px;
+    color: var(--text-h);
+}
+
+.rag-form textarea,
+.rag-form input[type="file"] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    font: inherit;
+    color: var(--text-h);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.rag-form textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.rag-form textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.rag-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.rag-preview img {
+    max-width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.rag-answer {
+    color: var(--text-h);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+    padding: 16px 0;
+}
+
+.rag-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 14px;
+    color: var(--text);
+    margin: 12px 0;
+}
+
+.rag-sources {
+    margin-top: 24px;
+}
+
+.rag-source {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-top: 12px;
+}
+
+.rag-source-header {
+    color: var(--accent);
+}
+
+.rag-quote {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-left: 3px solid var(--accent);
+    padding: 8px 16px;
+    margin: 12px 0;
+    color: var(--text-h);
+    background: var(--accent-bg);
+}
+
+.rag-matches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.rag-badge {
+    font-size: 12px;
+    padding: 4px 8px;
+    border: 1px solid var(--accent-border);
+    border-radius: 6px;
+    color: var(--accent);
+}
+
+.rag-loading {
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--accent-bg);
+}
+
+.rag-job {
+    margin: 24px 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.rag-job progress {
+    display: block;
+    width: 100%;
+    height: 18px;
+    margin: 16px 0 8px;
+    accent-color: var(--accent);
+}
+
+.rag-job dd {
+    overflow-wrap: anywhere;
+}
+
+.rag-job-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rag-job-button {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    text-align: left;
+}
+
+.rag-page button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.rag-page .error {
+    margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+    .rag-panel {
+        padding: 16px;
+    }
+
+    .rag-job dl {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Source photos */
+
+.rag-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.rag-photo-link {
+    display: block;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+}
+
+.rag-photo-link img {
+    display: block;
+    width: 220px;
+    height: 220px;
+    object-fit: contain;
+    background: var(--accent-bg);
+    transition: opacity 0.2s;
+}
+
+.rag-photo-link:hover img {
+    opacity: 0.85;
+}
+
+/* Visual search */
+
+.rag-visual-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.rag-visual-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.rag-visual-card .rag-photos {
+    margin: 0;
+    gap: 4px;
+}
+
+.rag-visual-card .rag-photo-link {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+}
+
+.rag-visual-card .rag-photo-link img {
+    width: 100%;
+    height: 240px;
+    object-fit: contain;
+}
+
+.rag-visual-content {
+    padding: 16px;
+}
+
+.rag-visual-content .rag-matches {
+    margin-top: 12px;
+}
+
+.rag-visual-description {
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--text-h);
+}
+
+@media (max-width: 600px) {
+    .rag-visual-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .rag-photo-link img {
+        max-width: 100%;
+    }
+}

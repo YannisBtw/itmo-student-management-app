@@ -51,3 +51,14 @@ backend/target/
 realtime/node_modules/
 realtime/data/
 realtime/.env
+
+# Telegram RAG dataset
+/data/telegram/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+/certs/
+/compose.local.yaml

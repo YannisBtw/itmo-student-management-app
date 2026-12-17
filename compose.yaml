@@ -1,5 +1,56 @@
 services:
 
+  redis:
+    image: redis:7-alpine
+    profiles: [ rag ]
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    expose:
+      - "6379"
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    profiles: [ rag ]
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+    expose:
+      - "6333"
+
+  embedding-service:
+    profiles: [ rag ]
+    build:
+      context: .
+      dockerfile: embedding-service/Dockerfile
+      args:
+        TORCH_INDEX_URL: ${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cpu}
+    environment:
+      EMBED_BACKEND: ${EMBED_BACKEND:-omni}
+      EMBED_MODEL_ID: ${EMBED_MODEL_ID:-MBZUAI/Omni-Embed-Mini-0.9B}
+      EMBED_DEVICE: ${EMBED_DEVICE:-auto}
+      EMBED_DTYPE: ${EMBED_DTYPE:-auto}
+      EMBED_DIM: ${EMBED_DIM:-1024}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /models/hf
+      TORCH_HOME: /models/hf/torch
+    volumes:
+      - hf_cache:/models/hf
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)" ]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 120s
+    expose:
+      - "8000"
+
   postgres:
     image: postgres:16-alpine
 
@@ -98,6 +149,24 @@ services:
       STUDENT_EVENTS_DB_USER: ${STUDENT_EVENTS_DB_USER}
       STUDENT_EVENTS_DB_PASSWORD: ${STUDENT_EVENTS_DB_PASSWORD}
 
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+      REDIS_URL: redis://redis:6379
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-barakholka_chunks}
+      EMBEDDING_SERVICE_URL: http://embedding-service:8000
+      RAG_DATA_DIR: /data/telegram
+      RAG_BATCH_SIZE: ${RAG_BATCH_SIZE:-4}
+      RAG_CHUNK_MAX_CHARS: ${RAG_CHUNK_MAX_CHARS:-700}
+
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-4o}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-60000}
+      LLM_TOP_K: ${LLM_TOP_K:-10}
+
+    volumes:
+      - ./data/telegram:/data/telegram:ro
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,3 +213,6 @@ services:
 volumes:
   postgres_data:
   audit_data:
+  redis_data:
+  qdrant_data:
+  hf_cache:

@@ -31,6 +31,17 @@
                 Список
             </a>
 
+            <a
+                href="/rag"
+                aria-current={
+                    page.url.pathname === "/rag"
+                        ? "page"
+                        : undefined
+                }
+            >
+                Барахолка
+            </a>
+
             {#if isAdmin}
                 <a
                     href="/students/new"
